@@ -15,4 +15,4 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ secrets.CD_TOKEN }}
-        run: gh workflow run cd.yml --repo takyou94/cd-dev -f sha=$GITHUB_SHA
+        run: gh workflow run cd.yaml --repo takyou94/cd-dev -f sha=$GITHUB_SHA
