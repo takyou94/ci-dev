@@ -1,0 +1,20 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: test "$(bash hello.sh)" = "Hello"
+
+  trigger-cd:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.CD_TOKEN }}
+        run: gh workflow run cd.yml --repo takyou94/cd-dev -f sha=$GITHUB_SHA
