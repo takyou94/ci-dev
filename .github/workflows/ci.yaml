@@ -7,4 +7,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: test "$(bash hello.sh)" = "Hello"
+      - run: test "$(bash hello.sh)" = "Hello2"
