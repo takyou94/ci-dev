@@ -16,9 +16,9 @@ jobs:
       - id: src
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
-      - uses: actions/checkout@v6
+      - uses: docker/login-action@v4
         with:
-          repository: takyou94/frontend-ui
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
