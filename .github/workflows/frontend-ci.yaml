@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          repository: takyou94/frontend
+          repository: takyou94/frontend-ui
       - id: src
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
@@ -26,4 +26,4 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/takyou94/frontend:${{ steps.src.outputs.sha }}
+          tags: ghcr.io/takyou94/frontend-ui:${{ steps.src.outputs.sha }}
