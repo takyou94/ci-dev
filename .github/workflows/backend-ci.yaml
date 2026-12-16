@@ -4,7 +4,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 env:
   APP: backend-api
@@ -12,18 +11,61 @@ env:
   IMAGE: ghcr.io/takyou94/backend-api
 
 jobs:
-  build:
+  # ─────────────────────────────────────────────
+  # 1. Pre-flight check
+  # ─────────────────────────────────────────────
+  pre-flight-check:
+    name: "1. Pre-flight check"
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - name: 소스 저장소와 Dockerfile 확인
+        id: check
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+
+          # 로그인 없이 클론되면 Public 저장소입니다.
+          if ! git clone --depth 1 "https://github.com/${SOURCE_REPO}.git" "$RUNNER_TEMP/src"; then
+            echo "::error::${SOURCE_REPO} 저장소를 가져올 수 없습니다. 저장소 이름과 Public 여부를 확인하세요."
+            exit 1
+          fi
+          if [ ! -f "$RUNNER_TEMP/src/Dockerfile" ]; then
+            echo "::error::${SOURCE_REPO} 최상위에 Dockerfile이 없습니다."
+            exit 1
+          fi
+
+          SHA=$(git -C "$RUNNER_TEMP/src" rev-parse HEAD)
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### ✅ Pre-flight check"
+            echo
+            echo "| 항목 | 값 |"
+            echo "|---|---|"
+            echo "| 소스 저장소 | ${SOURCE_REPO} (Public 확인) |"
+            echo "| Dockerfile | 있음 |"
+            echo "| 빌드할 커밋 | \`${SHA}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ─────────────────────────────────────────────
+  # 2. Build and Push
+  # ─────────────────────────────────────────────
+  build-and-push:
+    name: "2. Build and Push"
+    needs: pre-flight-check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v6
         with:
           repository: ${{ env.SOURCE_REPO }}
-
-      - name: 소스 커밋 확인
-        id: src
-        run: |
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          ref: ${{ needs.pre-flight-check.outputs.sha }}
 
       - uses: docker/setup-buildx-action@v4
 
@@ -33,41 +75,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 스캔용 이미지 빌드 (amd64, 로컬)
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: scan-target:${{ steps.src.outputs.sha }}
-          cache-from: type=gha,scope=${{ env.APP }}
-          cache-to: type=gha,mode=max,scope=${{ env.APP }}
-
-      - name: Trivy 스캔 리포트 (HIGH, CRITICAL)
-        id: report
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: scan-target:${{ steps.src.outputs.sha }}
-          format: table
-          output: ${{ runner.temp }}/trivy-report.txt
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '0'
-
-      - name: Trivy 리포트 로그 출력
-        run: cat "$RUNNER_TEMP/trivy-report.txt"
-
-      - name: Trivy 검사 (CRITICAL 발견 시 실패)
-        id: gate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: scan-target:${{ steps.src.outputs.sha }}
-          format: table
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-
       - name: 이미지 빌드 및 푸시 (amd64, arm64)
         id: build
         uses: docker/build-push-action@v7
@@ -75,60 +82,121 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ env.IMAGE }}:${{ steps.src.outputs.sha }}
+          tags: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.sha }}
           cache-from: type=gha,scope=${{ env.APP }}
           cache-to: type=gha,mode=max,scope=${{ env.APP }}
 
-      - name: 빌드 요약
-        if: always()
+  # ─────────────────────────────────────────────
+  # 3. Trivy Scan
+  # ─────────────────────────────────────────────
+  trivy-scan:
+    name: "3. Trivy Scan"
+    needs: [pre-flight-check, build-and-push]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trivy 스캔 리포트 (HIGH, CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.sha }}
+          format: table
+          output: ${{ runner.temp }}/trivy-report.txt
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: 리포트를 로그와 요약에 기록
         env:
-          SHA: ${{ steps.src.outputs.sha }}
-          SHORT: ${{ steps.src.outputs.short }}
-          DIGEST: ${{ steps.build.outputs.digest }}
-          REPORT_OUTCOME: ${{ steps.report.outcome }}
-          GATE_OUTCOME: ${{ steps.gate.outcome }}
-          PUSH_OUTCOME: ${{ steps.build.outcome }}
+          IMAGE_REF: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.sha }}
+        run: |
+          cat "$RUNNER_TEMP/trivy-report.txt"
+          {
+            echo "### 🔍 Trivy 스캔 결과: ${APP}"
+            echo
+            echo "대상: \`${IMAGE_REF}\` (HIGH, CRITICAL, 수정 가능한 취약점만)"
+            echo
+            echo '```'
+            head -c 500000 "$RUNNER_TEMP/trivy-report.txt" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Trivy 검사 (CRITICAL 발견 시 실패)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.sha }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+  # ─────────────────────────────────────────────
+  # 4. Summary
+  # ─────────────────────────────────────────────
+  summary:
+    name: "4. Summary"
+    needs: [pre-flight-check, build-and-push, trivy-scan]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: 빌드 요약
+        env:
+          SHA: ${{ needs.pre-flight-check.outputs.sha }}
+          DIGEST: ${{ needs.build-and-push.outputs.digest }}
+          PREFLIGHT: ${{ needs.pre-flight-check.result }}
+          BUILD: ${{ needs.build-and-push.result }}
+          SCAN: ${{ needs.trivy-scan.result }}
           ACTOR: ${{ github.actor }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           icon() {
             case "$1" in
-              success) echo "✅ 통과" ;;
+              success) echo "✅ 성공" ;;
               failure) echo "❌ 실패" ;;
-              *) echo "⏭️ 실행 안 됨" ;;
+              cancelled) echo "🚫 취소" ;;
+              *) echo "⏭️ 건너뜀" ;;
             esac
           }
           {
-            echo "## 🐳 ${APP} 이미지 빌드 요약"
+            echo "## 🐳 ${APP} CI 요약"
             echo
-            echo "| 단계 | 결과 |"
+            echo "### Job 결과"
+            echo
+            echo "| Job | 결과 |"
             echo "|---|---|"
-            echo "| Trivy 스캔 리포트 | $(icon "$REPORT_OUTCOME") |"
-            echo "| Trivy 검사 (CRITICAL 없음) | $(icon "$GATE_OUTCOME") |"
-            echo "| 이미지 푸시 | $(icon "$PUSH_OUTCOME") |"
+            echo "| 1. Pre-flight check | $(icon "$PREFLIGHT") |"
+            echo "| 2. Build and Push | $(icon "$BUILD") |"
+            echo "| 3. Trivy Scan | $(icon "$SCAN") |"
+            echo
+            echo "### 이미지 정보"
             echo
             echo "| 항목 | 값 |"
             echo "|---|---|"
             echo "| 이미지명 | \`${IMAGE}\` |"
-            echo "| 태그 | \`${SHA}\` |"
-            echo "| 전체 이미지 주소 | \`${IMAGE}:${SHA}\` |"
+            echo "| 태그 | \`${SHA:-확인 불가}\` |"
+            echo "| 전체 이미지 주소 | \`${IMAGE}:${SHA:-확인 불가}\` |"
             echo "| 다이제스트 | \`${DIGEST:-푸시되지 않음}\` |"
             echo "| 플랫폼 | linux/amd64, linux/arm64 |"
             echo "| 소스 저장소 | [${SOURCE_REPO}](https://github.com/${SOURCE_REPO}) |"
-            echo "| 소스 커밋 | [\`${SHORT}\`](https://github.com/${SOURCE_REPO}/commit/${SHA}) |"
+            if [ -n "$SHA" ]; then
+              echo "| 소스 커밋 | [\`${SHA:0:7}\`](https://github.com/${SOURCE_REPO}/commit/${SHA}) |"
+            fi
             echo "| 실행한 사람 | ${ACTOR} |"
             echo "| 실행 시각 (UTC) | $(date -u '+%Y-%m-%d %H:%M:%S') |"
             echo "| 실행 링크 | [열기](${RUN_URL}) |"
+            if [ "$BUILD" = "success" ]; then
+              echo
+              echo '```bash'
+              echo "docker pull ${IMAGE}:${SHA}"
+              echo '```'
+            fi
             echo
-            echo "### 이미지 받기"
-            echo '```bash'
-            echo "docker pull ${IMAGE}:${SHA}"
-            echo '```'
-            echo
-            echo "<details><summary>Trivy 스캔 결과 (HIGH, CRITICAL, 수정 가능한 취약점만)</summary>"
-            echo
-            echo '```'
-            head -c 500000 "$RUNNER_TEMP/trivy-report.txt" 2>/dev/null || echo "리포트가 없습니다."
-            echo '```'
-            echo "</details>"
+            echo "> Trivy 스캔 상세 결과는 **3. Trivy Scan** job의 요약에 있습니다."
           } >> "$GITHUB_STEP_SUMMARY"
