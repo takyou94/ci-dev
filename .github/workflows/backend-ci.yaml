@@ -6,6 +6,10 @@ on:
         description: '빌드할 소스 브랜치'
         type: string
         default: main
+      version:
+        description: '버전 접두사 (예: v1.0.1)'
+        type: string
+        default: v1.0.1
 
 permissions:
   contents: read
@@ -25,17 +29,25 @@ jobs:
     outputs:
       sha: ${{ steps.check.outputs.sha }}
       branch: ${{ steps.check.outputs.branch }}
+      tag: ${{ steps.check.outputs.tag }}
     steps:
       - name: 소스 저장소, 브랜치, Dockerfile 확인
         id: check
         env:
           BRANCH_INPUT: ${{ inputs.branch }}
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
           set -euo pipefail
           export GIT_TERMINAL_PROMPT=0
 
           BRANCH="${BRANCH_INPUT:-main}"
+          VERSION="${VERSION_INPUT:-v1.0.1}"
           URL="https://github.com/${SOURCE_REPO}.git"
+
+          if ! [[ "$VERSION" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "::error::올바르지 않은 버전 형식입니다. 영문, 숫자, '.', '_', '-'만 사용할 수 있습니다."
+            exit 1
+          fi
 
           if ! git check-ref-format --branch "$BRANCH" > /dev/null 2>&1; then
             echo "::error::올바르지 않은 브랜치 이름입니다."
@@ -55,8 +67,11 @@ jobs:
           fi
 
           SHA=$(git -C "$RUNNER_TEMP/src" rev-parse HEAD)
+          TAG="${VERSION}-${SHA}"
+
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
           echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
           {
             echo "### ✅ Pre-flight check"
@@ -67,6 +82,7 @@ jobs:
             echo "| 브랜치 | \`${BRANCH}\` |"
             echo "| Dockerfile | 있음 |"
             echo "| 빌드할 커밋 | \`${SHA}\` |"
+            echo "| 생성될 이미지 태그 | \`${TAG}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ─────────────────────────────────────────────
@@ -102,7 +118,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.sha }}
+          tags: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.tag }}
           cache-from: type=gha,scope=${{ env.APP }}
           cache-to: type=gha,mode=max,scope=${{ env.APP }}
 
@@ -126,7 +142,7 @@ jobs:
       - name: Trivy 스캔 리포트 (HIGH, CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.sha }}
+          image-ref: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.tag }}
           format: table
           output: ${{ runner.temp }}/trivy-report.txt
           severity: HIGH,CRITICAL
@@ -135,7 +151,7 @@ jobs:
 
       - name: 리포트를 로그와 요약에 기록
         env:
-          IMAGE_REF: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.sha }}
+          IMAGE_REF: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.tag }}
         run: |
           cat "$RUNNER_TEMP/trivy-report.txt"
           {
@@ -151,7 +167,7 @@ jobs:
       - name: Trivy 검사 (CRITICAL 발견 시 실패)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.sha }}
+          image-ref: ${{ env.IMAGE }}:${{ needs.pre-flight-check.outputs.tag }}
           format: table
           severity: CRITICAL
           ignore-unfixed: true
@@ -170,6 +186,7 @@ jobs:
         env:
           SHA: ${{ needs.pre-flight-check.outputs.sha }}
           BRANCH: ${{ needs.pre-flight-check.outputs.branch }}
+          TAG: ${{ needs.pre-flight-check.outputs.tag }}
           DIGEST: ${{ needs.build-and-push.outputs.digest }}
           PREFLIGHT: ${{ needs.pre-flight-check.result }}
           BUILD: ${{ needs.build-and-push.result }}
@@ -201,8 +218,8 @@ jobs:
             echo "| 항목 | 값 |"
             echo "|---|---|"
             echo "| 이미지명 | \`${IMAGE}\` |"
-            echo "| 태그 | \`${SHA:-확인 불가}\` |"
-            echo "| 전체 이미지 주소 | \`${IMAGE}:${SHA:-확인 불가}\` |"
+            echo "| 태그 | \`${TAG:-확인 불가}\` |"
+            echo "| 전체 이미지 주소 | \`${IMAGE}:${TAG:-확인 불가}\` |"
             echo "| 다이제스트 | \`${DIGEST:-푸시되지 않음}\` |"
             echo "| 플랫폼 | linux/amd64, linux/arm64 |"
             echo "| 소스 저장소 | [${SOURCE_REPO}](https://github.com/${SOURCE_REPO}) |"
@@ -216,7 +233,7 @@ jobs:
             if [ "$BUILD" = "success" ]; then
               echo
               echo '```bash'
-              echo "docker pull ${IMAGE}:${SHA}"
+              echo "docker pull ${IMAGE}:${TAG}"
               echo '```'
             fi
             echo
