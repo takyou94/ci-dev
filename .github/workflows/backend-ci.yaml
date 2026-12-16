@@ -6,10 +6,6 @@ on:
         description: '빌드할 소스 브랜치'
         type: string
         default: main
-      version:
-        description: '버전 접두사 (예: v1.0.1)'
-        type: string
-        default: v1.0.1
 
 permissions:
   contents: read
@@ -21,7 +17,7 @@ env:
 
 jobs:
   # ─────────────────────────────────────────────
-  # 1. Pre-flight check
+  # 1. Pre-flight check & Auto Version Tag
   # ─────────────────────────────────────────────
   pre-flight-check:
     name: "1. Pre-flight check"
@@ -31,23 +27,16 @@ jobs:
       branch: ${{ steps.check.outputs.branch }}
       tag: ${{ steps.check.outputs.tag }}
     steps:
-      - name: 소스 저장소, 브랜치, Dockerfile 확인
+      - name: 소스 확인 및 버전 태그 자동 증가 (+1)
         id: check
         env:
           BRANCH_INPUT: ${{ inputs.branch }}
-          VERSION_INPUT: ${{ inputs.version }}
         run: |
           set -euo pipefail
           export GIT_TERMINAL_PROMPT=0
 
           BRANCH="${BRANCH_INPUT:-main}"
-          VERSION="${VERSION_INPUT:-v1.0.1}"
           URL="https://github.com/${SOURCE_REPO}.git"
-
-          if ! [[ "$VERSION" =~ ^[a-zA-Z0-9._-]+$ ]]; then
-            echo "::error::올바르지 않은 버전 형식입니다. 영문, 숫자, '.', '_', '-'만 사용할 수 있습니다."
-            exit 1
-          fi
 
           if ! git check-ref-format --branch "$BRANCH" > /dev/null 2>&1; then
             echo "::error::올바르지 않은 브랜치 이름입니다."
@@ -67,7 +56,33 @@ jobs:
           fi
 
           SHA=$(git -C "$RUNNER_TEMP/src" rev-parse HEAD)
-          TAG="${VERSION}-${SHA}"
+
+          # GHCR에서 기존 vX.Y.Z-<SHA> 태그 목록을 조회해 최신 버전 +1 계산
+          TOKEN=$(curl -fsSL "https://ghcr.io/token?service=ghcr.io&scope=repository:${SOURCE_REPO}:pull" | jq -r '.token // empty' || true)
+          LATEST_VER=""
+          if [ -n "$TOKEN" ]; then
+            TAGS_JSON=$(curl -fsSL -H "Authorization: Bearer ${TOKEN}" "https://ghcr.io/v2/${SOURCE_REPO}/tags/list?n=1000" 2>/dev/null || true)
+            if [ -n "$TAGS_JSON" ]; then
+              LATEST_VER=$(echo "$TAGS_JSON" \
+                | jq -r '.tags[]? // empty' \
+                | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-' \
+                | sed -E 's/^(v[0-9]+\.[0-9]+\.[0-9]+)-.*/\1/' \
+                | sort -V \
+                | tail -n 1 || true)
+            fi
+          fi
+
+          if [ -z "$LATEST_VER" ]; then
+            NEXT_VER="v1.0.1"
+          else
+            VER_NUM="${LATEST_VER#v}"
+            MAJOR=$(echo "$VER_NUM" | cut -d. -f1)
+            MINOR=$(echo "$VER_NUM" | cut -d. -f2)
+            PATCH=$(echo "$VER_NUM" | cut -d. -f3)
+            NEXT_VER="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+          fi
+
+          TAG="${NEXT_VER}-${SHA}"
 
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
           echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
@@ -81,7 +96,8 @@ jobs:
             echo "| 소스 저장소 | ${SOURCE_REPO} (Public 확인) |"
             echo "| 브랜치 | \`${BRANCH}\` |"
             echo "| Dockerfile | 있음 |"
-            echo "| 빌드할 커밋 | \`${SHA}\` |"
+            echo "| 이전 버전 | \`${LATEST_VER:-없음 (초기 빌드)}\` |"
+            echo "| 자동 증가 버전 | \`${NEXT_VER}\` |"
             echo "| 생성될 이미지 태그 | \`${TAG}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
