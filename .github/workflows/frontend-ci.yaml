@@ -1,6 +1,11 @@
 name: Frontend CI
 on:
   workflow_dispatch:
+    inputs:
+      branch:
+        description: '빌드할 소스 브랜치'
+        type: string
+        default: main
 
 permissions:
   contents: read
@@ -19,25 +24,39 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.check.outputs.sha }}
+      branch: ${{ steps.check.outputs.branch }}
     steps:
-      - name: 소스 저장소와 Dockerfile 확인
+      - name: 소스 저장소, 브랜치, Dockerfile 확인
         id: check
+        env:
+          BRANCH_INPUT: ${{ inputs.branch }}
         run: |
           set -euo pipefail
           export GIT_TERMINAL_PROMPT=0
 
-          # 로그인 없이 클론되면 Public 저장소입니다.
-          if ! git clone --depth 1 "https://github.com/${SOURCE_REPO}.git" "$RUNNER_TEMP/src"; then
-            echo "::error::${SOURCE_REPO} 저장소를 가져올 수 없습니다. 저장소 이름과 Public 여부를 확인하세요."
+          BRANCH="${BRANCH_INPUT:-main}"
+          URL="https://github.com/${SOURCE_REPO}.git"
+
+          if ! git check-ref-format --branch "$BRANCH" > /dev/null 2>&1; then
+            echo "::error::올바르지 않은 브랜치 이름입니다."
             exit 1
           fi
+
+          # 로그인 없이 조회되면 Public 저장소입니다.
+          if ! git ls-remote --exit-code --heads "$URL" "refs/heads/${BRANCH}" > /dev/null 2>&1; then
+            echo "::error::${SOURCE_REPO}에서 브랜치 '${BRANCH}'를 찾을 수 없습니다. 이름과 Public 여부를 확인하세요."
+            exit 1
+          fi
+
+          git clone --depth 1 --branch "$BRANCH" "$URL" "$RUNNER_TEMP/src"
           if [ ! -f "$RUNNER_TEMP/src/Dockerfile" ]; then
-            echo "::error::${SOURCE_REPO} 최상위에 Dockerfile이 없습니다."
+            echo "::error::브랜치 '${BRANCH}' 최상위에 Dockerfile이 없습니다."
             exit 1
           fi
 
           SHA=$(git -C "$RUNNER_TEMP/src" rev-parse HEAD)
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
 
           {
             echo "### ✅ Pre-flight check"
@@ -45,6 +64,7 @@ jobs:
             echo "| 항목 | 값 |"
             echo "|---|---|"
             echo "| 소스 저장소 | ${SOURCE_REPO} (Public 확인) |"
+            echo "| 브랜치 | \`${BRANCH}\` |"
             echo "| Dockerfile | 있음 |"
             echo "| 빌드할 커밋 | \`${SHA}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -149,6 +169,7 @@ jobs:
       - name: 빌드 요약
         env:
           SHA: ${{ needs.pre-flight-check.outputs.sha }}
+          BRANCH: ${{ needs.pre-flight-check.outputs.branch }}
           DIGEST: ${{ needs.build-and-push.outputs.digest }}
           PREFLIGHT: ${{ needs.pre-flight-check.result }}
           BUILD: ${{ needs.build-and-push.result }}
@@ -185,6 +206,7 @@ jobs:
             echo "| 다이제스트 | \`${DIGEST:-푸시되지 않음}\` |"
             echo "| 플랫폼 | linux/amd64, linux/arm64 |"
             echo "| 소스 저장소 | [${SOURCE_REPO}](https://github.com/${SOURCE_REPO}) |"
+            echo "| 소스 브랜치 | \`${BRANCH:-확인 불가}\` |"
             if [ -n "$SHA" ]; then
               echo "| 소스 커밋 | [\`${SHA:0:7}\`](https://github.com/${SOURCE_REPO}/commit/${SHA}) |"
             fi
