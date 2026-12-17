@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="f0c1388c-341b-4614-8ed6-84279d3d180b" name="Changes" comment="" />
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;takyou94&quot;
+  }
+}</component>
+  <component name="GithubDefaultAccount">
+    <option name="defaultAccountId" value="c2dabe48-edb1-4806-907d-420dfee6f5bd" />
+  </component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/takyou94/devops-ci-develop.git&quot;,
+    &quot;accountId&quot;: &quot;c2dabe48-edb1-4806-907d-420dfee6f5bd&quot;
+  }
+}</component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.0167467383659674" />
+      <entry key="MS500" value="1.5680661888471223" />
+      <entry key="S2" value="5.179241684789904" />
+      <entry key="S5" value="14.263322756479488" />
+      <entry key="S10" value="29.519167500463578" />
+      <entry key="S30" value="71.54018787849066" />
+      <entry key="S60" value="99.23257109597643" />
+      <entry key="M2" value="120.6485923448266" />
+      <entry key="M5" value="138.15257618191177" />
+      <entry key="M10" value="145.181510216007" />
+      <entry key="M15" value="147.6927743429047" />
+      <entry key="M30" value="150.29696959800822" />
+      <entry key="H1" value="151.63574344939713" />
+      <entry key="H2" value="152.31463637484245" />
+      <entry key="H4" value="152.65650299253159" />
+      <entry key="D1" value="152.94263673264612" />
+      <entry key="W1" value="152.9918024542771" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="0.0" />
+      <entry key="M2" value="0.0" />
+      <entry key="M5" value="0.0" />
+      <entry key="M10" value="0.0" />
+      <entry key="M15" value="0.0" />
+      <entry key="M30" value="0.0" />
+      <entry key="H1" value="0.0" />
+      <entry key="H2" value="0.0" />
+      <entry key="H4" value="0.0" />
+      <entry key="D1" value="0.0" />
+      <entry key="W1" value="0.0" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="0.11223982764905277" />
+      <entry key="MS500" value="1.152835139275544" />
+      <entry key="S2" value="5.040345506031261" />
+      <entry key="S5" value="14.187727431299075" />
+      <entry key="S10" value="29.45299237257251" />
+      <entry key="S30" value="71.49124086820359" />
+      <entry key="S60" value="99.20046208427756" />
+      <entry key="M2" value="120.62984641945054" />
+      <entry key="M5" value="138.14425028806923" />
+      <entry key="M10" value="145.17718643772054" />
+      <entry key="M15" value="147.68985394124428" />
+      <entry key="M30" value="150.2954898648933" />
+      <entry key="H1" value="151.63499858322305" />
+      <entry key="H2" value="152.3142626767519" />
+      <entry key="H4" value="152.65631582531375" />
+      <entry key="D1" value="152.94260549375443" />
+      <entry key="W1" value="152.99179799048972" />
+    </decayedShown>
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 8,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3NbEbFHGqqByquNP8HgkgCheOyX" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "/Users/bigongja/Documents/MyArea/github/githubAction/devops-ci-develop",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
+    "settings.editor.selected.configurable": "org.jetbrains.plugins.github.ui.GithubSettingsConfigurable"
+  }
+}]]></component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-30f59d01ecdd-20b81b3600b3-intellij.indexing.shared.core-IU-263.8311.190" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="f0c1388c-341b-4614-8ed6-84279d3d180b" name="Changes" comment="" />
+      <created>1797507436083</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1797507436083</updated>
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+</project>
