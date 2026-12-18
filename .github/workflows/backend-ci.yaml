@@ -1,3 +1,4 @@
+# 경로 : /Users/bigongja/Documents/MyArea/github/githubAction/devops-ci-develop/.github/workflows/backend-ci.yaml
 name: Backend CI
 on:
   workflow_dispatch:
@@ -9,6 +10,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-backend-api
+  cancel-in-progress: false
 
 env:
   APP: backend-api
