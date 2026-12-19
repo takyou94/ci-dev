@@ -1,4 +1,4 @@
-# 경로 : /Users/bigongja/Documents/MyArea/github/githubAction/devops-ci-develop/.github/workflows/frontend-ci.yaml
+# 경로 : /Users/bigongja/Documents/MyArea/github/githubAction/devops-ci-develop/.github/workflows/allstudy-ui-ci.yaml
 name: Frontend CI
 on:
   workflow_dispatch:
