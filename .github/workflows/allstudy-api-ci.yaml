@@ -1,5 +1,5 @@
 # 경로 : /Users/bigongja/Documents/MyArea/github/githubAction/devops-ci-develop/.github/workflows/allstudy-api-ci.yaml
-name: Backend CI
+name: Allstudy API CI
 on:
   workflow_dispatch:
     inputs:
@@ -12,13 +12,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-backend-api
+  group: ci-allstudy-api
   cancel-in-progress: false
 
 env:
-  APP: backend-api
-  SOURCE_REPO: takyou94/backend-api
-  IMAGE: ghcr.io/takyou94/backend-api
+  APP: allstudy-api
+  SOURCE_REPO: takyou94/allstudy-api
+  IMAGE: ghcr.io/takyou94/allstudy-api
   RUNTIME_IMAGE: eclipse-temurin:21-jdk-ubi10-minimal
   JAVA_VERSION: '21'
 
@@ -134,7 +134,7 @@ jobs:
       - name: 앱 빌드 (Maven)
         run: |
           mvn -B -DskipTests package
-          test -f target/backend-api.jar
+          test -f "target/${APP}.jar"
 
       - uses: docker/setup-buildx-action@v4
 
