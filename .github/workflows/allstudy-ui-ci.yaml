@@ -1,5 +1,5 @@
 # 경로 : /Users/bigongja/Documents/MyArea/github/githubAction/devops-ci-develop/.github/workflows/allstudy-ui-ci.yaml
-name: Frontend CI
+name: Allstudy UI CI
 on:
   workflow_dispatch:
     inputs:
@@ -12,13 +12,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-frontend-ui
+  group: ci-allstudy-ui
   cancel-in-progress: false
 
 env:
-  APP: frontend-ui
-  SOURCE_REPO: takyou94/frontend-ui
-  IMAGE: ghcr.io/takyou94/frontend-ui
+  APP: allstudy-ui
+  SOURCE_REPO: takyou94/allstudy-ui
+  IMAGE: ghcr.io/takyou94/allstudy-ui
   NODE_IMAGE: node:24.22.1-alpine
   NODE_VERSION: 24.22.1
 
