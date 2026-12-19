@@ -1,4 +1,4 @@
-# 경로 : /Users/bigongja/Documents/MyArea/github/githubAction/devops-ci-develop/.github/workflows/backend-ci.yaml
+# 경로 : /Users/bigongja/Documents/MyArea/github/githubAction/devops-ci-develop/.github/workflows/allstudy-api-ci.yaml
 name: Backend CI
 on:
   workflow_dispatch:
